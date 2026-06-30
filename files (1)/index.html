@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeChat Room</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+
+<!-- ==================== JOIN SCREEN ==================== -->
+<div id="join-screen" class="join-overlay">
+  <div class="join-card">
+    <div class="join-logo">
+      <div class="logo-icon">
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+          <rect width="32" height="32" rx="10" fill="url(#g1)"/>
+          <path d="M8 10h16M8 16h12M8 22h8" stroke="white" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="26" cy="22" r="5" fill="#22c55e"/>
+          <path d="M23.5 22l1.5 1.5 3-3" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs>
+            <linearGradient id="g1" x1="0" y1="0" x2="32" y2="32">
+              <stop stop-color="#6366f1"/>
+              <stop offset="1" stop-color="#8b5cf6"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <div>
+        <h1 class="join-title">SafeChat Room</h1>
+        <p class="join-sub">Forum diskusi dengan filter konten otomatis</p>
+      </div>
+    </div>
+
+    <div class="join-badges">
+      <span class="badge badge-green">🛡️ Auto-Filter Aktif</span>
+      <span class="badge badge-purple">⚡ Hash Table O(1)</span>
+    </div>
+
+    <div class="input-group">
+      <label class="input-label" for="username-input">Username kamu</label>
+      <input
+        type="text"
+        id="username-input"
+        class="text-input"
+        placeholder="Masukkan username..."
+        maxlength="20"
+        autocomplete="off"
+      />
+      <div id="join-error" class="error-msg hidden"></div>
+    </div>
+
+    <button id="join-btn" class="btn-primary" onclick="joinChat()">
+      Masuk ke Ruangan →
+    </button>
+
+    <div class="join-info-box">
+      <div class="info-title">Bagaimana filter bekerja?</div>
+      <div class="info-steps">
+        <div class="info-step">
+          <span class="step-num">1</span>
+          <span>Pesan kamu dipecah menjadi <strong>token kata</strong></span>
+        </div>
+        <div class="info-step">
+          <span class="step-num">2</span>
+          <span>Tiap token dicek di <strong>Hash Table</strong> — O(1) per kata</span>
+        </div>
+        <div class="info-step">
+          <span class="step-num">3</span>
+          <span>Kata kasar & variasi <strong>leet-speak</strong> (4nj1ng, b4b1, @su) diganti <strong>*****</strong></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MAIN CHAT APP ==================== -->
+<div id="app" class="app-layout hidden">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo">
+        <svg width="20" height="20" viewBox="0 0 32 32" fill="none">
+          <rect width="32" height="32" rx="8" fill="url(#g2)"/>
+          <path d="M8 10h16M8 16h12M8 22h8" stroke="white" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="26" cy="22" r="5" fill="#22c55e"/>
+          <path d="M23.5 22l1.5 1.5 3-3" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs>
+            <linearGradient id="g2" x1="0" y1="0" x2="32" y2="32">
+              <stop stop-color="#6366f1"/>
+              <stop offset="1" stop-color="#8b5cf6"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <span class="sidebar-brand">SafeChat</span>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="section-label">Ruangan</div>
+      <div class="room-item active">
+        <span class="room-icon">#</span>
+        <span>umum</span>
+        <span class="room-badge" id="online-count">1</span>
+      </div>
+    </div>
+
+    <!-- Stats Panel -->
+    <div class="stats-panel">
+      <div class="section-label">Statistik Filter</div>
+      <div class="stat-row">
+        <span class="stat-label">Kata di Hash Table</span>
+        <span class="stat-value mono" id="stat-words">—</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Pola leet-speak</span>
+        <span class="stat-value mono accent" id="stat-leet">—</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Pesan diproses</span>
+        <span class="stat-value mono" id="stat-msgs">—</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Kata disensor</span>
+        <span class="stat-value mono accent" id="stat-filtered">—</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Lookup</span>
+        <span class="stat-value mono green">O(1)</span>
+      </div>
+    </div>
+
+    <!-- Admin Panel -->
+    <div class="admin-panel">
+      <div class="section-label">🔧 Kelola Kamus</div>
+      <div class="admin-form">
+        <input type="text" id="admin-word" class="text-input-sm" placeholder="kata baru..." />
+        <div class="admin-btns">
+          <button class="btn-add" onclick="adminAddWord()" title="Tambah kata ke Hash Table">+ Tambah</button>
+          <button class="btn-remove" onclick="adminRemoveWord()" title="Hapus kata dari Hash Table">− Hapus</button>
+        </div>
+        <div id="admin-msg" class="admin-feedback hidden"></div>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="avatar" id="sidebar-avatar"></div>
+        <span class="sidebar-username" id="sidebar-username"></span>
+      </div>
+      <button class="btn-leave" onclick="leaveChat()" title="Keluar">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Chat Area -->
+  <main class="chat-main">
+    <div class="chat-header">
+      <div class="chat-header-left">
+        <span class="hash-icon">#</span>
+        <span class="channel-name">umum</span>
+        <span class="channel-desc">Ruang diskusi publik — percakapan aman & nyaman</span>
+      </div>
+      <div class="chat-header-right">
+        <div class="filter-status">
+          <span class="filter-dot"></span>
+          <span>Filter Aktif</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="messages-area" class="messages-area">
+      <!-- Pesan akan dirender di sini -->
+      <div class="welcome-banner">
+        <div class="welcome-icon">🛡️</div>
+        <h3>Selamat datang di #umum</h3>
+        <p>Ruang diskusi ini dilindungi oleh <strong>Auto Toxic Filter</strong> berbasis Hash Table.<br/>
+        Setiap kata akan diperiksa dalam waktu <strong>O(1)</strong> sebelum ditampilkan.</p>
+      </div>
+    </div>
+
+    <div class="chat-input-area">
+      <!-- Filter notification -->
+      <div id="filter-toast" class="filter-toast hidden">
+        <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-2.694-.833-3.464 0L3.35 16.5C2.58 18.333 3.542 20 5.082 20z"/></svg>
+        <span id="filter-toast-text">Kata tidak pantas telah disensor</span>
+      </div>
+
+      <div class="input-row">
+        <div class="input-wrapper">
+          <input
+            type="text"
+            id="message-input"
+            class="message-input"
+            placeholder="Ketik pesan... (kata kasar akan otomatis disensor)"
+            maxlength="500"
+            autocomplete="off"
+          />
+          <span class="char-count" id="char-count">0/500</span>
+        </div>
+        <button id="send-btn" class="send-btn" onclick="sendMessage()">
+          <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+          </svg>
+        </button>
+      </div>
+      <div class="input-hint">
+        Tekan <kbd>Enter</kbd> untuk kirim · pesan difilter otomatis sebelum ditampilkan
+      </div>
+    </div>
+  </main>
+
+  <!-- Info Panel -->
+  <div class="info-panel">
+    <div class="panel-title">Cara Kerja Filter</div>
+
+    <div class="algo-card">
+      <div class="algo-header">Hash Table Lookup</div>
+      <div class="algo-code">
+<pre><span class="c-comment"># Tokenisasi pesan</span>
+tokens = pesan.split()
+
+<span class="c-keyword">for</span> token <span class="c-keyword">in</span> tokens:
+  <span class="c-comment"># Lapis 1: O(1) Hash lookup</span>
+  <span class="c-keyword">if</span> token <span class="c-keyword">in</span> hash_table: censor
+  <span class="c-comment"># Lapis 2: normalisasi leet</span>
+  norm = normalize(<span class="c-str">'4'</span>→<span class="c-str">'a'</span>, <span class="c-str">'1'</span>→<span class="c-str">'i'</span>, ...)
+  <span class="c-keyword">if</span> norm <span class="c-keyword">in</span> hash_table: censor
+  <span class="c-comment"># Lapis 3: regex pattern</span>
+  <span class="c-keyword">if</span> leet_pattern.match(token): censor</pre>
+      </div>
+    </div>
+
+    <div class="complexity-table">
+      <div class="ct-row header">
+        <span>Operasi</span><span>Kompleksitas</span>
+      </div>
+      <div class="ct-row">
+        <span>Lookup kata</span><span class="green mono">O(1)</span>
+      </div>
+      <div class="ct-row">
+        <span>Insert kata</span><span class="green mono">O(1)</span>
+      </div>
+      <div class="ct-row">
+        <span>Filter pesan</span><span class="blue mono">O(n)</span>
+      </div>
+      <div class="ct-row">
+        <span>n = jumlah token</span><span class="muted mono">—</span>
+      </div>
+    </div>
+
+    <div class="last-msg-info">
+      <div class="panel-title">Pesan Terakhir</div>
+      <div id="last-filter-info" class="filter-info-box">
+        <div class="fi-row"><span class="fi-label">Token diperiksa</span><span class="fi-val mono" id="fi-tokens">—</span></div>
+        <div class="fi-row"><span class="fi-label">Kata disensor</span><span class="fi-val mono red" id="fi-toxic">—</span></div>
+        <div class="fi-row"><span class="fi-label">Leet-speak</span><span class="fi-val" id="fi-leet">—</span></div>
+        <div class="fi-row"><span class="fi-label">Status</span><span class="fi-val" id="fi-status">—</span></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
